@@ -1,0 +1,4 @@
+FOTO BAHAN KONTEN
+Buat satu subfolder per hari: m<minggu>-h<hari>, contoh: m3-h2 (Minggu 3 Hari 2).
+Isi dengan foto .jpg / .jpeg / .png / .webp.
+Contoh: aset-foto/m3-h2/foto1.jpg

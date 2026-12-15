@@ -1,0 +1,26 @@
+# lingkungan & cache lokal
+.venv/
+__pycache__/
+*.pyc
+
+# data sesi & log mesin (per perangkat)
+studio/sesi/
+
+# hasil render (diambil lewat SFTP, tidak disimpan di repo)
+hasil/export/*
+!hasil/export/BACA-SAYA.txt
+hasil/html/
+hasil/src/html/
+
+# pengaturan lokal
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
+
+# foto bahan & referensi: upload ke server lewat SFTP, tidak disimpan di repo
+aset-foto/*
+!aset-foto/BACA-SAYA.txt
+referensi/*
+!referensi/BACA-SAYA.txt
+referensi konten akhir pekan/

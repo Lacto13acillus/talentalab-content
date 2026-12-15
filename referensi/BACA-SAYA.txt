@@ -1,0 +1,3 @@
+SCREENSHOT CONTOH KONTEN (gaya yang ingin ditiru)
+Untuk segmen baru, menu akan membuat subfolder referensi/<nama-segmen>/.
+Upload screenshot ke subfolder itu, format .jpg / .png / .webp.

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "trivia",
+    "nama": "Trivia",
+    "build": "build_trivia.py",
+    "konten": "content_trivia.py",
+    "referensi": "referensi"
+  },
+  {
+    "id": "scout",
+    "nama": "Mata Scout (edukasi)",
+    "build": "build_scout.py",
+    "konten": "content_scout.py",
+    "referensi": null
+  },
+  {
+    "id": "komik",
+    "nama": "Komik Akhir Pekan",
+    "build": "build_komik.py",
+    "konten": "komik_eps.py",
+    "referensi": "referensi konten akhir pekan"
+  }
+]

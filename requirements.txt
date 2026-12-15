@@ -1,0 +1,9 @@
+# TalentaLab Konten Platform - library Python
+# Pasang:  python3 -m pip install -r requirements.txt
+# Lalu browser render:  python3 -m playwright install --with-deps chromium
+
+rich>=13.0        # tampilan menu CLI
+pillow>=10.0      # olah foto/gambar
+playwright>=1.40  # render slide HTML -> PNG
+numpy>=1.26       # olah gambar
+scipy>=1.11       # olah gambar

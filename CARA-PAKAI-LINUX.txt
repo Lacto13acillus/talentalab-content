@@ -1,0 +1,59 @@
+TALENTALAB KONTEN PLATFORM - CARA PAKAI DI SERVER LINUX / VM
+=============================================================
+
+1. Salin folder TalentaLab-DeviceLain ke server, misalnya:
+       scp -r TalentaLab-DeviceLain user@ip-server:~/
+
+2. Masuk ke server lalu jalankan:
+       cd ~/TalentaLab-DeviceLain
+       python3 talentalab.py
+
+   Pertama kali, launcher otomatis memasang:
+   - lingkungan Python khusus platform (folder .venv) + library
+   - browser untuk render slide (mungkin minta password sudo SEKALI
+     untuk memasang paket sistem pendukung browser)
+   - mesin konten
+
+3. WAJIB LOGIN dengan akun Claude milikmu sendiri (Pro/Max).
+   Server tidak punya browser, jadi akan muncul LINK:
+   - salin link itu, buka di browser HP/laptop
+   - login & izinkan akses
+   - salin KODE yang muncul, tempel di terminal server, tekan Enter
+   Login hanya sekali per server/user Linux.
+
+4. Setelah login, launcher menampilkan lokasi folder kerja, lalu menu terbuka.
+
+UPLOAD / DOWNLOAD FILE LEWAT TERMIUS (SFTP)
+-------------------------------------------
+Buka Termius > pilih host server > tab SFTP. Masuk ke folder
+~/TalentaLab-DeviceLain/ lalu:
+
+  aset-foto/m<minggu>-h<hari>/   <- UPLOAD foto bahan konten
+                                    contoh: aset-foto/m3-h2/foto1.jpg
+  referensi/<nama-segmen>/       <- UPLOAD screenshot contoh gaya (segmen baru)
+  hasil/export/<seri>/           <- DOWNLOAD hasil slide PNG + caption.txt
+                                    contoh: hasil/export/m3-d02/
+
+Alur kerja:
+  1. Upload foto ke aset-foto/m3-h2/ lewat SFTP (folder boleh dibuat dari Termius,
+     atau pilih "+ Buat folder baru" di menu lalu upload ke sana).
+  2. Di terminal, pilih folder itu di menu dan isi brief.
+  3. Setelah selesai, menu menampilkan lokasi hasil. Download folder itu lewat SFTP.
+
+Format yang dibaca platform: foto/gambar .jpg .jpeg .png .webp.
+File video belum diproses oleh platform.
+
+Perintah lain:
+   python3 talentalab.py ganti-akun   -> logout lalu login akun lain
+   python3 talentalab.py status       -> cek kesiapan tanpa membuka menu
+
+Tips:
+- Pakai "tmux" atau "screen" agar proses tidak putus saat koneksi SSH terputus:
+       tmux new -s talentalab      (keluar sementara: Ctrl+B lalu D)
+       tmux attach -t talentalab   (masuk lagi)
+- Tanpa Termius, ambil hasil ke laptop dengan:
+       scp -r user@ip-server:~/TalentaLab-DeviceLain/hasil/export ./
+- Daftar library ada di requirements.txt (dipasang otomatis oleh launcher).
+  Pasang manual: python3 -m pip install -r requirements.txt
+- Butuh Python 3.10+ dan curl. Bila belum ada:
+       sudo apt install python3 curl
