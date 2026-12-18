@@ -26,6 +26,10 @@ IZIN = [
 _MEREK = re.compile(r"claude[\s-]*code|claude|anthropic", re.I)
 
 
+IZIN_BACA = ["Read", "Glob", "Grep", "WebSearch", "WebFetch"]
+LARANG_TULIS = ["Write", "Edit", "NotebookEdit", "Bash", "PowerShell"]
+
+
 class MesinError(Exception):
     pass
 
@@ -75,13 +79,17 @@ def _status(nama, inp):
     return "Memproses"
 
 
-def jalankan(perintah, sesi_id=None, on_status=None):
-    """Kirim perintah ke mesin. Mengembalikan (pesan_ringkasan, sesi_id)."""
+def jalankan(perintah, sesi_id=None, on_status=None, baca_saja=False):
+    """Kirim perintah ke mesin. Mengembalikan (pesan_ringkasan, sesi_id).
+    baca_saja=True (brainstorming): mesin hanya boleh membaca/mencari, tidak bisa menulis atau render."""
     SESI.mkdir(parents=True, exist_ok=True)
     cmd = [_bin(), "-p", "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits",
            "--append-system-prompt", PANDUAN.read_text(encoding="utf-8") + _CATATAN_PERANGKAT,
-           "--allowedTools", *IZIN]
+           "--allowedTools", *(IZIN_BACA if baca_saja else IZIN)]
+    if baca_saja:
+        cmd[cmd.index("acceptEdits")] = "default"
+        cmd += ["--disallowedTools", *LARANG_TULIS]
     if sesi_id:
         cmd[2:2] = ["--resume", sesi_id]
 

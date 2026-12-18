@@ -8,6 +8,10 @@ import sys
 from pathlib import Path
 
 from rich.console import Console
+try:
+    from rich.markdown import Markdown
+except ImportError:  # pygments belum terpasang: tampilkan teks biasa
+    from rich.text import Text as Markdown
 from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
@@ -61,15 +65,20 @@ def jml_gambar(folder):
     return sum(1 for f in folder.iterdir() if f.suffix.lower() in GAMBAR) if folder.exists() else 0
 
 
-def tanya_teks(label):
-    con.print(f"\n[bold]{label}[/]")
-    con.print("[dim]Boleh beberapa baris atau tempel teks panjang. Tekan Enter 2x (dua baris kosong) untuk selesai.[/]")
+def tanya_teks(label, wajib=True, petunjuk=True):
+    """Input banyak baris, selesai dengan Enter 2x. Bila tidak wajib, Enter 2x di awal = lewati."""
+    if label:
+        con.print(f"\n[bold]{label}[/]")
+    if petunjuk:
+        con.print("[dim]Boleh beberapa baris atau tempel teks panjang. Tekan Enter 2x (dua baris kosong) untuk selesai.[/]")
+    elif not wajib:
+        con.print("[dim]Enter 2x untuk selesai / lewati.[/]")
     baris, kosong = [], 0
     while True:
         b = con.input("[#C8FF2E]> [/]")
         if not b.strip():
             kosong += 1
-            if baris and kosong >= 2:
+            if (baris or not wajib) and kosong >= 2:
                 break
             if baris:
                 baris.append("")
@@ -83,11 +92,11 @@ def slug(teks):
     return re.sub(r"[^a-z0-9]+", "-", teks.lower()).strip("-")
 
 
-def jalankan_mesin(perintah, sesi_id=None):
-    with con.status("[#C8FF2E]Menyiapkan...", spinner="dots") as st:
+def jalankan_mesin(perintah, sesi_id=None, baca_saja=False):
+    with con.status("[#C8FF2E]Berpikir..." if baca_saja else "[#C8FF2E]Menyiapkan...", spinner="dots") as st:
         def on_status(s):
             st.update(f"[#C8FF2E]{s}...")
-        return jalankan(perintah, sesi_id, on_status)
+        return jalankan(perintah, sesi_id, on_status, baca_saja=baca_saja)
 
 
 def simpan_sesi(seri, data):
@@ -230,6 +239,203 @@ def perintah_revisi(seri, seg, catatan, sudah_render):
             "Balas ringkasan maks 5 baris.")
 
 
+# ---------- langkah 3: isi konten ----------
+LEWAT = "(bebas, sesuaikan sendiri)"
+LAINNYA = "Lainnya (tulis sendiri)"
+SERAHKAN = "Serahkan ke platform"
+
+PERTANYAAN = [
+    dict(k="ide", label="Ide / topik konten", jenis="panjang", wajib=True,
+         tanya="Apa ide atau topik kontennya?",
+         contoh="mis. 5 tanda anak punya bakat jadi kiper, atau kenapa latihan dasar lebih penting dari taktik"),
+    dict(k="tujuan", label="Tujuan", jenis="pilih",
+         tanya="Apa tujuan utama konten ini?",
+         opsi=["Edukasi (penonton jadi paham sesuatu)", "Inspirasi / motivasi",
+               "Engagement (memancing komentar, kuis, relate)", "Mengenalkan TalentaLab / fitur",
+               "Pengumuman / informasi"]),
+    dict(k="audiens", label="Audiens", jenis="pilih",
+         tanya="Konten ini ditujukan ke siapa?",
+         opsi=["Pelatih & trainer SSB", "Orang tua pemain", "Pengurus / manajer akademi",
+               "Pemain muda", "Umum (pecinta sepak bola)"]),
+    dict(k="slide", label="Jumlah slide", jenis="slide",
+         tanya="Mau berapa slide? (1-20, atau Enter = otomatis)"),
+    dict(k="pesan", label="Pesan utama", jenis="pendek",
+         tanya="Satu hal yang HARUS diingat penonton setelah selesai baca?",
+         contoh="mis. bakat tanpa data cuma tebakan"),
+    dict(k="hook", label="Hook slide pertama", jenis="pilih",
+         tanya="Slide pertama mau membuka dengan cara apa?",
+         opsi=["Pertanyaan yang bikin penasaran", "Fakta / angka mengejutkan",
+               "Masalah yang relate (\"Pernah ngalamin...?\")", "Janji manfaat (\"Setelah ini kamu bisa...\")",
+               "Pernyataan berani / kontroversial ringan"]),
+    dict(k="alur", label="Alur isi", jenis="pilih",
+         tanya="Isi slide disusun seperti apa?",
+         opsi=["Daftar tips / poin", "Langkah demi langkah", "Cerita / studi kasus",
+               "Mitos vs fakta", "Salah vs benar / sebelum-sesudah", "Kuis / tebak-tebakan"]),
+    dict(k="gaya", label="Gaya bahasa", jenis="pilih",
+         tanya="Nada bahasanya mau seperti apa?",
+         opsi=["Santai & akrab", "Semi-formal (edukatif, tetap ramah)", "Tegas & berwibawa (gaya pelatih)",
+               "Lucu / ringan", "Emosional / menyentuh"]),
+    dict(k="isi", label="Poin / teks slide", jenis="panjang",
+         tanya="Ada poin yang wajib masuk, atau teks slide yang sudah jadi? (tempel di sini)",
+         contoh="Teks slide yang sudah jadi akan dipakai apa adanya. Kosongkan kalau mau dibuatkan."),
+    dict(k="foto", label="Arahan foto", jenis="pendek",
+         tanya="Ada foto tertentu yang wajib dipakai / ditaruh di slide tertentu?",
+         contoh="mis. foto1 untuk cover, foto tim di slide terakhir"),
+    dict(k="cta", label="Ajakan (CTA)", jenis="pilih",
+         tanya="Di akhir, penonton diajak melakukan apa?",
+         opsi=["Komentar (jawab pertanyaan / tebakan)", "Simpan (save) untuk nanti",
+               "Bagikan ke pelatih / orang tua lain", "Follow untuk seri berikutnya",
+               "Cek link di bio / DM"]),
+    dict(k="caption", label="Caption", jenis="pilih",
+         tanya="Caption-nya mau seperti apa?",
+         opsi=["Standar TalentaLab (hook + isi singkat + CTA + +/-25 hashtag)",
+               "Pendek & to the point (2-3 kalimat + hashtag)",
+               "Panjang / storytelling (cerita + pelajaran + CTA + hashtag)",
+               "Sudah punya caption sendiri (tempel)"]),
+    dict(k="catatan", label="Catatan tambahan", jenis="panjang",
+         tanya="Ada catatan lain? (warna, istilah yang dihindari, referensi, dll.)", contoh=""),
+]
+
+
+def tampil_mesin(pesan):
+    con.print(Panel(Markdown(pesan or "-"), title="[bold #C8FF2E]TalentaLab", title_align="left",
+                    border_style="#C8FF2E", padding=(1, 2)))
+
+
+def tanya_satu(q):
+    nomor = PERTANYAAN.index(q) + 1
+    con.print(f"\n[bold #C8FF2E]{nomor}/{len(PERTANYAAN)}[/] [bold]{q['tanya']}[/]")
+    if q.get("contoh"):
+        con.print(f"[dim]{q['contoh']}[/]")
+    jenis = q["jenis"]
+    if jenis == "panjang":
+        return tanya_teks("", wajib=q.get("wajib", False), petunjuk=False) or LEWAT
+    if jenis == "pendek":
+        return Prompt.ask("[dim](Enter = lewati)[/]", default="", show_default=False).strip() or LEWAT
+    if jenis == "slide":
+        while True:
+            j = Prompt.ask("Jumlah slide", default="otomatis").strip().lower()
+            if j in ("", "otomatis", "auto"):
+                return "otomatis, sesuaikan dengan isi (biasanya 5-8)"
+            if j.isdigit() and 1 <= int(j) <= 20:
+                return f"{int(j)} slide"
+            con.print("[red]Isi angka 1-20, atau Enter untuk otomatis.[/]")
+    # pilih
+    opsi = q["opsi"] + [LAINNYA, SERAHKAN]
+    i = pilih("Pilih nomor", opsi)
+    if opsi[i] == SERAHKAN:
+        return LEWAT
+    if opsi[i] == LAINNYA:
+        return Prompt.ask("Tulis jawabanmu").strip() or LEWAT
+    if q["k"] == "caption" and i == len(q["opsi"]) - 1:
+        return "PAKAI CAPTION INI APA ADANYA:\n" + (tanya_teks("Tempel caption-nya:") or "")
+    return q["opsi"][i]
+
+
+def susun_brief(jawaban, judul_brief):
+    baris = [judul_brief]
+    for q in PERTANYAAN:
+        v = jawaban.get(q["k"], LEWAT)
+        baris.append(f"- {q['label']}:" + (f"\n{v}" if "\n" in v else f" {v}"))
+    return "\n".join(baris)
+
+
+def tentukan_ide():
+    """Pilihan 2: pertanyaan terpandu, lalu ringkasan bisa diubah sebelum diproses."""
+    con.print("[dim]Jawab pertanyaan berikut. Yang tidak penting boleh dilewati, nanti platform yang menyesuaikan.[/]")
+    jawaban = {q["k"]: tanya_satu(q) for q in PERTANYAAN}
+    while True:
+        judul("Ringkasan ide konten")
+        t = Table(show_header=False, box=None, padding=(0, 1))
+        for n, q in enumerate(PERTANYAAN, 1):
+            v = jawaban[q["k"]]
+            pendek = v if len(v) <= 90 and "\n" not in v else v.replace("\n", " ")[:87] + "..."
+            t.add_row(f"[#C8FF2E]{n}[/]", f"[bold]{q['label']}[/]", f"[dim]{pendek}[/]" if v == LEWAT else pendek)
+        con.print(t)
+        i = pilih("Lanjut?", ["Proses sekarang", "Ubah salah satu jawaban", "Batal"])
+        if i == 0:
+            return susun_brief(jawaban, "Brief dari pertanyaan terpandu (jawaban user):")
+        if i == 2:
+            return None
+        n = int(Prompt.ask("Nomor jawaban yang mau diubah",
+                           choices=[str(x) for x in range(1, len(PERTANYAAN) + 1)], show_choices=False))
+        q = PERTANYAAN[n - 1]
+        jawaban[q["k"]] = tanya_satu(q)
+
+
+def konteks_seri(folder, m, h, seg):
+    ref = f", referensi gaya `{seg['referensi']}/`" if seg.get("referensi") else ""
+    return (f"Segmen: {seg['nama']} (template `hasil/src/{seg['build']}`{ref}). "
+            f"Seri m{m}-d{h:02d} (Minggu {m}, Hari {h}). "
+            f"Foto bahan: aset-foto/{folder.name}/ ({jml_gambar(folder)} foto).")
+
+
+def brainstorming(folder, m, h, seg):
+    """Pilihan 1: diskusi bebas sampai user memutuskan. Mengembalikan (brief, sesi_id) atau (None, None)."""
+    con.print(Panel(
+        "Ngobrol bebas soal ide, inspirasi, sudut pandang, judul, atau apa pun.\n"
+        "Ketik [bold #C8FF2E]buat[/] kalau isi konten sudah diputuskan, "
+        "atau [bold #C8FF2E]batal[/] untuk kembali.\n"
+        "[dim]Setiap pesan diakhiri Enter 2x.[/]",
+        title="[bold]Brainstorming", border_style="#C8FF2E"))
+    con.print("[dim]Belum ada ide? Langsung Enter 2x, nanti dikasih ide dari foto & kalender konten.[/]")
+    pesan = tanya_teks("Apa yang ada di pikiranmu?", wajib=False, petunjuk=False)
+    if pesan.strip().lower() == "batal":
+        return None, None
+    awal = f"""MODE BRAINSTORMING (diskusi ide, BELUM produksi). JANGAN membuat atau mengubah file apa pun dan JANGAN render.
+{konteks_seri(folder, m, h, seg)}
+Peranmu: partner diskusi ide konten TalentaLab. Boleh membaca BRAND.md, CONTENT-CALENDAR.md, PANDUAN segmen,
+contoh seri lama, dan melihat foto bahan untuk mencari ide. Boleh cari inspirasi/fakta di web.
+Cara membalas: bahasa Indonesia santai, ringkas (maks +/-15 baris), tanpa heading besar.
+Tawarkan ide yang konkret (judul hook + sudut pandang + kenapa cocok untuk audiens), tantang ide yang lemah dengan sopan,
+dan akhiri dengan SATU pertanyaan untuk mengerucutkan pilihan.
+
+Pesan pertama user:
+\"\"\"
+{pesan or "(belum punya ide; tawarkan 3 ide berbeda berdasarkan foto bahan, segmen, dan kalender konten)"}
+\"\"\""""
+    balas, sid = jalankan_mesin(awal, baca_saja=True)
+    tampil_mesin(balas)
+
+    while True:
+        pesan = tanya_teks("Kamu:", wajib=True, petunjuk=False)
+        perintah = pesan.strip().lower()
+        if perintah == "batal":
+            return None, None
+        if perintah == "buat":
+            ringkas, sid = jalankan_mesin(
+                "User sudah memutuskan. Simpulkan HASIL AKHIR diskusi ini menjadi BRIEF FINAL siap produksi, "
+                "tetap tanpa menulis file. Format poin (isi yang belum dibahas = pilihan terbaikmu, tandai '(usulan)'):\n"
+                "- Ide / topik\n- Tujuan\n- Audiens\n- Jumlah slide\n- Pesan utama\n- Hook slide pertama\n"
+                "- Gaya bahasa\n- Alur & isi per slide (draf teks singkat tiap slide)\n- Arahan foto\n"
+                "- Ajakan (CTA)\n- Arah caption\n"
+                "Balas HANYA brief-nya, tanpa kalimat pembuka/penutup.", sid, baca_saja=True)
+            judul("Kesimpulan brainstorming")
+            tampil_mesin(ringkas)
+            i = pilih("Lanjut?", ["Buat konten dari kesimpulan ini", "Lanjut diskusi", "Batal"])
+            if i == 0:
+                return "Brief hasil brainstorming (disepakati user):\n" + ringkas, sid
+            if i == 2:
+                return None, None
+            continue
+        balas, sid = jalankan_mesin(
+            f"Lanjut BRAINSTORMING (tetap tanpa membuat/mengubah file). User:\n\"\"\"\n{pesan}\n\"\"\"",
+            sid, baca_saja=True)
+        tampil_mesin(balas)
+
+
+def isi_konten(folder, m, h, seg):
+    """Langkah 3. Mengembalikan (brief, sesi_id) atau (None, None) bila batal."""
+    judul("3/3  Isi konten")
+    i = pilih("Mau mulai dari mana?", [
+        "Brainstorming  [dim]diskusi bebas cari ide & inspirasi sampai kamu memutuskan[/]",
+        "Tentukan ide konten  [dim]jawab pertanyaan terpandu (slide, isi, gaya, caption)[/]",
+    ])
+    if i == 0:
+        return brainstorming(folder, m, h, seg)
+    return tentukan_ide(), None
+
+
 # ---------- tampilan ----------
 def tampil_hasil(seri, pesan):
     con.print(Panel(pesan, title="[bold]Selesai", border_style="#C8FF2E"))
@@ -277,12 +483,14 @@ def buat_konten():
     if timpa and not Confirm.ask(f"[yellow]Konten {seri} sudah ada.[/] Timpa dengan konten baru?", default=False):
         return
 
-    judul("3/3  Isi konten")
-    brief = tanya_teks("Ceritakan konten yang mau dibuat (topik, jumlah slide, pesan utama, gaya):")
+    brief, sid = isi_konten(folder, m, h, seg)
+    if not brief:
+        con.print("[dim]Dibatalkan. Kembali ke menu utama.[/]")
+        return
 
     data = dict(seri=seri, folder=folder.name, segmen=seg, baru=baru, brief=brief, sudah_render=False)
     simpan_sesi(seri, data)
-    pesan, sid = jalankan_mesin(perintah_buat(folder, m, h, seg, baru, brief, timpa))
+    pesan, sid = jalankan_mesin(perintah_buat(folder, m, h, seg, baru, brief, timpa), sid)
     selesai_produksi(seri, seg, baru, pesan, sid, data)
     loop_hasil(seri, seg, sid, data)
 

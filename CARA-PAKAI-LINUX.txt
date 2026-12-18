@@ -37,7 +37,9 @@ Buka Termius > pilih host server > tab SFTP. Masuk ke folder
 Alur kerja:
   1. Upload foto ke aset-foto/m3-h2/ lewat SFTP (folder boleh dibuat dari Termius,
      atau pilih "+ Buat folder baru" di menu lalu upload ke sana).
-  2. Di terminal, pilih folder itu di menu dan isi brief.
+  2. Di terminal, pilih folder itu di menu, pilih segmen, lalu isi konten:
+       1 Brainstorming       -> diskusi bebas; ketik "buat" kalau sudah mantap
+       2 Tentukan ide konten -> jawab pertanyaan (slide, isi, gaya, caption)
   3. Setelah selesai, menu menampilkan lokasi hasil. Download folder itu lewat SFTP.
 
 Format yang dibaca platform: foto/gambar .jpg .jpeg .png .webp.
