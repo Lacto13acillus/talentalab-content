@@ -79,9 +79,10 @@ def _status(nama, inp):
     return "Memproses"
 
 
-def jalankan(perintah, sesi_id=None, on_status=None, baca_saja=False):
+def jalankan(perintah, sesi_id=None, on_status=None, baca_saja=False, izin=None, settings=None, env=None):
     """Kirim perintah ke mesin. Mengembalikan (pesan_ringkasan, sesi_id).
-    baca_saja=True (brainstorming): mesin hanya boleh membaca/mencari, tidak bisa menulis atau render."""
+    baca_saja=True (brainstorming): mesin hanya boleh membaca/mencari, tidak bisa menulis atau render.
+    izin (jadwal posting): ganti daftar izin dengan ini saja, tanpa panduan konten."""
     SESI.mkdir(parents=True, exist_ok=True)
     cmd = [_bin(), "-p", "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits",
@@ -90,6 +91,11 @@ def jalankan(perintah, sesi_id=None, on_status=None, baca_saja=False):
     if baca_saja:
         cmd[cmd.index("acceptEdits")] = "default"
         cmd += ["--disallowedTools", *LARANG_TULIS]
+    if izin is not None:
+        cmd = [_bin(), "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default",
+               "--allowedTools", *izin, "--disallowedTools", "Write", "Edit", "NotebookEdit", "PowerShell"]
+    if settings:
+        cmd += ["--settings", json.dumps(settings)]
     if sesi_id:
         cmd[2:2] = ["--resume", sesi_id]
 
@@ -100,7 +106,7 @@ def jalankan(perintah, sesi_id=None, on_status=None, baca_saja=False):
         log.flush()
         proc = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=log, text=True, encoding="utf-8", errors="replace",
-                                creationflags=flags)
+                                creationflags=flags, env={**os.environ, **(env or {})})
         proc.stdin.write(perintah)
         proc.stdin.close()
 

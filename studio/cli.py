@@ -17,6 +17,8 @@ from rich.prompt import Confirm, Prompt
 from rich.table import Table
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import preview  # noqa: E402
+import jadwal  # noqa: E402
 from engine import ROOT, SESI, MesinError, jalankan  # noqa: E402
 
 NAMA = "TALENTALAB KONTEN PLATFORM"
@@ -437,6 +439,16 @@ def isi_konten(folder, m, h, seg):
 
 
 # ---------- tampilan ----------
+def tampil_tautan(seri):
+    """Tautan preview web. Tanpa pembungkusan baris supaya tetap bisa diklik/disalin utuh."""
+    url = preview.tautan(seri)
+    if url:
+        con.print("[bold]Lihat di browser:[/]")
+        con.print(url, style="#C8FF2E", soft_wrap=True, markup=False, highlight=False)
+    elif os.name != "nt":
+        con.print("[dim]Mau lihat di browser tanpa download? Buka terminal lain: python3 talentalab.py preview[/]")
+
+
 def tampil_hasil(seri, pesan):
     con.print(Panel(pesan, title="[bold]Selesai", border_style="#C8FF2E"))
     d = EXPORT / seri
@@ -446,6 +458,7 @@ def tampil_hasil(seri, pesan):
             t.add_row("[#C8FF2E]•[/]", f.name)
         con.print(f"Hasil di [bold]hasil/export/{seri}/[/]")
         con.print(t)
+        tampil_tautan(seri)
 
 
 # ---------- alur ----------
@@ -460,11 +473,30 @@ def selesai_produksi(seri, seg, baru, pesan, sid, data):
     tampil_hasil(seri, pesan)
 
 
+def upload_sosmed(seri):
+    """Kegagalan di sini tidak menutup menu hasil, supaya bisa langsung dicoba lagi."""
+    try:
+        jadwal.jadwalkan(seri, EXPORT / seri, sys.modules[__name__])
+    except MesinError as e:
+        con.print(f"\n[red]✖ {e}[/]")
+
+
+def jadwalkan_lama():
+    daftar = sorted(d.name for d in EXPORT.glob("*") if d.is_dir() and (d / "caption.txt").exists())
+    if not daftar:
+        con.print("[yellow]Belum ada hasil konten.[/]")
+        return
+    judul("Jadwalkan konten")
+    upload_sosmed(daftar[pilih("Pilih konten", daftar)])
+
+
 def loop_hasil(seri, seg, sid, data):
     while True:
-        i = pilih("Lanjut?", ["Buka folder hasil", "Revisi hasil", "Selesai"])
+        i = pilih("Lanjut?", ["Buka folder hasil", "Revisi hasil", "Jadwalkan / upload ke media sosial", "Selesai"])
         if i == 0:
             buka(EXPORT / seri)
+        elif i == 2:
+            upload_sosmed(seri)
         elif i == 1:
             catatan = tanya_teks("Apa yang mau diubah?")
             pesan, sid = jalankan_mesin(perintah_revisi(seri, seg, catatan, True), sid)
@@ -518,12 +550,15 @@ def main():
                         border_style="#C8FF2E", padding=(1, 4)))
     while True:
         judul("Menu utama")
-        i = pilih("Pilih nomor", ["Buat konten baru", "Revisi konten sebelumnya", "Keluar"])
+        i = pilih("Pilih nomor", ["Buat konten baru", "Revisi konten sebelumnya",
+                                      "Jadwalkan / upload ke media sosial", "Keluar"])
         try:
             if i == 0:
                 buat_konten()
             elif i == 1:
                 revisi_lama()
+            elif i == 2:
+                jadwalkan_lama()
             else:
                 break
         except MesinError as e:

@@ -5,6 +5,7 @@ Cara pakai:
     python3 talentalab.py              # cek perangkat, wajib login, lalu buka menu
     python3 talentalab.py ganti-akun   # logout lalu login dengan akun lain
     python3 talentalab.py status       # cek kesiapan perangkat saja, tanpa membuka menu
+    python3 talentalab.py preview      # lihat hasil dari browser (preview-stop untuk mematikan)
 
 Langkah yang dijalankan:
   1. Python >= 3.10
@@ -236,6 +237,10 @@ def main():
     if arg in ("-h", "--help", "bantuan"):
         print(__doc__)
         return
+    if arg in ("preview", "preview-stop"):  # hanya pustaka bawaan: tidak perlu .venv atau login
+        sys.path.insert(0, str(ROOT / "studio"))
+        import preview
+        sys.exit(preview.matikan() if arg == "preview-stop" else preview.nyalakan([a.lower() for a in sys.argv[2:]]))
     print(GARIS + "\n  TALENTALAB KONTEN PLATFORM - pemeriksaan perangkat\n" + GARIS + "\n")
     cek_python()
     siapkan_venv()  # dari sini skrip berjalan di dalam .venv

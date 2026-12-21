@@ -40,7 +40,43 @@ Alur kerja:
   2. Di terminal, pilih folder itu di menu, pilih segmen, lalu isi konten:
        1 Brainstorming       -> diskusi bebas; ketik "buat" kalau sudah mantap
        2 Tentukan ide konten -> jawab pertanyaan (slide, isi, gaya, caption)
-  3. Setelah selesai, menu menampilkan lokasi hasil. Download folder itu lewat SFTP.
+  3. Setelah selesai, menu menampilkan lokasi hasil. Lihat langsung di
+     browser (bagian PREVIEW di bawah), atau download folder itu lewat SFTP.
+
+PREVIEW HASIL DI BROWSER (tanpa download)
+-----------------------------------------
+Jalankan sekali di server:
+       python3 talentalab.py preview
+Buka link yang muncul di browser HP/laptop. Isinya semua hasil konten: geser
+slide, salin caption, atau unduh satu seri sebagai ZIP. Halaman diperbarui
+sendiri saat ada hasil baru. Preview tetap menyala setelah terminal ditutup,
+tapi perlu dijalankan lagi setelah server restart.
+
+   python3 talentalab.py preview 8090   -> pakai port lain (bawaan 8080)
+   python3 talentalab.py preview-stop   -> matikan
+
+Kalau link tidak terbuka, pilih salah satu:
+  a. Paling aman, tanpa membuka port: jalankan "preview-stop", lalu
+     "preview lokal" di server. Di laptop jalankan:
+       ssh -L 8080:localhost:8080 user@ip-server
+     lalu buka link localhost yang muncul tadi. (Termius: Port Forwarding)
+  b. Pasang Tailscale di server dan di HP/laptop, lalu pakai link Tailscale.
+  c. Buka port di firewall server (sudo ufw allow 8080/tcp) dan di panel
+     penyedia VM. Koneksinya http biasa (tidak terenkripsi), jadi
+     sebaiknya batasi hanya untuk IP kantor/rumah.
+Link memuat kode akses. Jangan dibagikan ke luar tim.
+
+JADWALKAN KE MEDIA SOSIAL (lewat Tebar)
+---------------------------------------
+Setelah konten selesai, pilih "Jadwalkan / upload ke media sosial". Untuk
+konten lama, pilihan yang sama ada di menu utama. Pilih akun, tanggal & jam
+(WIB), cek ringkasannya, lalu konfirmasi. Tidak ada yang dikirim sebelum itu.
+
+Syarat: akun Tebar berbayar (atau masa trial) dengan akun media sosial yang
+sudah dihubungkan di https://publish.tebar.app/accounts
+Pertama kali, muncul LINK login Tebar: buka di browser HP/laptop, pilih akses
+baca dan tulis, lalu tempel alamat halaman terakhir ke terminal server.
+Ubah atau batalkan jadwal di https://publish.tebar.app
 
 Format yang dibaca platform: foto/gambar .jpg .jpeg .png .webp.
 File video belum diproses oleh platform.
