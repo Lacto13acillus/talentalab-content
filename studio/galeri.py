@@ -72,6 +72,7 @@ header{position:sticky;top:0;z-index:2;background:var(--ink);border-bottom:1px s
 h1{font:400 22px/1.2 Anton,Impact,sans-serif;text-transform:uppercase}
 .tab{display:flex;gap:4px}.tab button{background:none;border:0;border-radius:8px;padding:9px 14px;color:var(--soft)}
 .tab button[aria-pressed=true]{background:var(--lime);color:var(--ink);font-weight:600}
+.menu{color:var(--soft);text-underline-offset:3px}
 .alat{display:flex;gap:10px;margin-left:auto;flex:0 1 480px;min-width:0}
 .alat input,.alat select{min-width:0;flex:1;background:var(--ink3);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
 main{padding:8px 24px 64px}section{margin-top:28px}
@@ -91,7 +92,7 @@ dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 .bawah button{background:var(--ink3);border:1px solid var(--line);border-radius:8px;padding:9px 14px}
 @media(max-width:640px){header,.bawah{padding:12px 16px}main{padding:4px 16px 48px}.alat{flex:1 1 100%;margin:0}.baris{gap:12px}.baris img{height:200px;min-width:100px}}
 </style></head><body>
-<header><h1>Galeri aset</h1>
+<header><h1>Galeri aset</h1><!--menu-->
 <div class="tab"><button data-jenis="aset">Aset foto</button><button data-jenis="referensi">Referensi</button></div>
 <div class="alat"><select id="folder" aria-label="Pilih folder"></select><input id="cari" type="search" placeholder="Cari nama file" aria-label="Cari nama file"></div></header>
 <main id="isi"></main>
@@ -124,14 +125,29 @@ $('#folder').onchange=gambar;$('#cari').oninput=gambar;
 $('.kotak img').onclick=()=>$('.kotak').classList.toggle('asli');
 $('#kiri').onclick=()=>buka(ke-1);$('#kanan').onclick=()=>buka(ke+1);$('#tutup').onclick=()=>$('#besar').close();
 $('#besar').onkeydown=e=>{if(e.key==='ArrowLeft')buka(ke-1);if(e.key==='ArrowRight')buka(ke+1)};
-$('#salin').onclick=async()=>{let t='Path tersalin';try{await navigator.clipboard.writeText(tampil[ke].path)}catch{t='Gagal menyalin'}
+$('#salin').onclick=async()=>{let t='Path tersalin';try{await navigator.clipboard.writeText(tampil[ke].path)}catch{
+    // alamat http biasa tidak punya akses clipboard, jadi pakai cara lama
+    const a=buat('textarea',{value:tampil[ke].path});$('#besar').append(a);a.select();if(!document.execCommand('copy'))t='Gagal menyalin';a.remove();$('#salin').focus()}
   $('#salin').textContent=t;setTimeout(()=>$('#salin').textContent='Salin path',1500)};
 async function muat(){if($('#besar').open)return;
   try{const r=await fetch('/data');if(!r.ok)return;const t=await r.text();if(t===teksLama||$('#besar').open)return;
     teksLama=t;data=JSON.parse(t);isiFolder();gambar()}
-  catch{if(!teksLama)$('#isi').replaceChildren(buat('p',{className:'kosong',textContent:'Server galeri tidak merespons. Jalankan lagi Galeri.bat.'}))}}
+  catch{if(!teksLama)$('#isi').replaceChildren(buat('p',{className:'kosong',textContent:'Server tidak merespons. Nyalakan lagi, lalu muat ulang halaman ini.'}))}}
 muat();setInterval(muat,4000);
 </script></body></html>"""
+
+
+def ambil(path):
+    """(isi, tipe, cache) untuk /data, /font/..., /foto/...; None bila tidak ada. Dipakai juga oleh preview.py."""
+    if path == "/data":
+        return json.dumps(kumpulkan()).encode(), "application/json", "no-store"
+    if path.startswith("/font/") and path[6:] in FONT_DIPAKAI:
+        return (FONT / path[6:]).read_bytes(), "font/ttf", "max-age=86400"
+    # path hanya dicocokkan dengan daftar foto, jadi file lain tidak bisa diminta
+    if path.startswith("/foto/") and any(x["path"] == path[6:] for g in kumpulkan() for x in g["foto"]):
+        f = ROOT / path[6:]
+        return f.read_bytes(), GAMBAR[f.suffix.lower()], "private, max-age=86400"
+    return None
 
 
 class Penangan(BaseHTTPRequestHandler):
@@ -155,14 +171,9 @@ class Penangan(BaseHTTPRequestHandler):
         try:
             if path == "/":
                 return self.kirim(HALAMAN.encode(), "text/html; charset=utf-8")
-            if path == "/data":
-                return self.kirim(json.dumps(kumpulkan()).encode(), "application/json")
-            if path.startswith("/font/") and path[6:] in FONT_DIPAKAI:
-                return self.kirim((FONT / path[6:]).read_bytes(), "font/ttf", cache="max-age=86400")
-            # path hanya dicocokkan dengan daftar foto, jadi file lain tidak bisa diminta
-            if path.startswith("/foto/") and any(x["path"] == path[6:] for g in kumpulkan() for x in g["foto"]):
-                f = ROOT / path[6:]
-                return self.kirim(f.read_bytes(), GAMBAR[f.suffix.lower()], cache="private, max-age=86400")
+            hasil = ambil(path)
+            if hasil:
+                return self.kirim(hasil[0], hasil[1], cache=hasil[2])
         except (FileNotFoundError, PermissionError):
             pass  # file sedang dipindah atau ditimpa
         except ConnectionError:

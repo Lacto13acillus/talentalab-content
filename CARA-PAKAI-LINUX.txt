@@ -51,6 +51,10 @@ Buka link yang muncul di browser HP/laptop. Isinya semua hasil konten: geser
 slide, salin caption, atau unduh satu seri sebagai ZIP. Halaman diperbarui
 sendiri saat ada hasil baru. Preview tetap menyala setelah terminal ditutup,
 tapi perlu dijalankan lagi setelah server restart.
+Menu "Aset foto" dan "Referensi" di kanan atas menampilkan foto yang sudah
+di-upload, dikelompokkan per folder.
+Setelah git pull, jalankan "preview-stop" lalu "preview" lagi supaya
+perubahannya terpakai.
 
    python3 talentalab.py preview 8090   -> pakai port lain (bawaan 8080)
    python3 talentalab.py preview-stop   -> matikan

@@ -4,7 +4,7 @@ Dijalankan lewat launcher:
     python3 talentalab.py preview [port] [lokal]   # nyalakan di latar belakang
     python3 talentalab.py preview-stop             # matikan
 
-Hanya membaca folder hasil/export dan selalu meminta kode akses.
+Hanya membaca hasil/export, aset-foto, dan referensi*, dan selalu meminta kode akses.
 """
 import hmac
 import html
@@ -24,6 +24,8 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+import galeri
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPORT = ROOT / "hasil" / "export"
@@ -67,7 +69,7 @@ def nama_seri(s):
 # ---------- tampilan ----------
 GAYA = """*{box-sizing:border-box;margin:0}body{background:#0f1216;color:#eef0f2;font:16px/1.55 system-ui,'Segoe UI',Roboto,sans-serif}
 a{color:inherit;text-decoration:none}header{padding:16px 20px;border-bottom:1px solid #262c35;display:flex;gap:14px;align-items:center}
-header b{color:#C8FF2E;letter-spacing:.04em}main{max-width:1080px;margin:auto;padding:24px 20px 60px}h1{font-size:24px;margin-bottom:4px}
+header nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-left:auto}header nav a{text-decoration:underline;text-underline-offset:3px}header b{color:#C8FF2E;letter-spacing:.04em}main{max-width:1080px;margin:auto;padding:24px 20px 60px}h1{font-size:24px;margin-bottom:4px}
 .r{color:#9aa4b0;font-size:14px}.k{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px;margin-top:20px}
 .k img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;display:block;margin-bottom:8px;background:#1c222b}
 .t{display:inline-block;background:#C8FF2E;color:#0f1216;border:0;border-radius:8px;padding:10px 16px;font:600 15px/1.3 inherit;font-family:inherit;cursor:pointer}
@@ -92,9 +94,13 @@ def js(teks):
     return json.dumps(teks).replace("<", "\\u003c")
 
 
-def halaman(judul, isi, skrip=""):
+MENU = "<nav><a href='/'>Hasil konten</a><a href='/aset'>Aset foto</a><a href='/aset#referensi'>Referensi</a></nav>"
+HAL_ASET = galeri.HALAMAN.replace("<!--menu-->", '<a class="menu" href="/">Hasil konten</a>')
+
+
+def halaman(judul, isi, skrip="", menu=True):
     return (f"<!doctype html><html lang=id><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            f"<title>{html.escape(judul)}</title><style>{GAYA}</style><header><a href='/'><b>TALENTALAB</b> Preview</a></header>"
+            f"<title>{html.escape(judul)}</title><style>{GAYA}</style><header><a href='/'><b>TALENTALAB</b> Preview</a>{MENU if menu else ''}</header>"
             f"<main>{isi}</main><script>{skrip}</script></html>")
 
 
@@ -134,7 +140,7 @@ def hal_masuk(salah):
     pesan = "<p style='color:#ff8d8d'>Kode salah.</p>" if salah else ""
     return halaman("Masuk", "<form style='max-width:360px;margin:auto' action='/'><h1>Masukkan kode akses</h1>"
                    "<p class=r>Kode tampil di terminal saat preview dinyalakan.</p>"
-                   f"<input name=kode type=password autofocus aria-label='Kode akses'>{pesan}<button class=t>Masuk</button></form>")
+                   f"<input name=kode type=password autofocus aria-label='Kode akses'>{pesan}<button class=t>Masuk</button></form>", menu=False)
 
 
 # ---------- server ----------
@@ -194,6 +200,12 @@ class Penangan(BaseHTTPRequestHandler):
             return self.kirim(hal_utama())
         if bagian == ["versi"]:
             return self.kirim(versi_semua(), "text/plain; charset=utf-8")
+        if bagian == ["aset"]:
+            return self.kirim(HAL_ASET)
+        if bagian[0] in ("data", "foto", "font"):
+            hasil = galeri.ambil("/" + "/".join(bagian))
+            if hasil:
+                return self.kirim(hasil[0], hasil[1], cache=hasil[2])
         # nama seri & file hanya dicocokkan dengan daftar, tidak pernah dirangkai jadi path
         files = daftar_seri().get(bagian[1]) if len(bagian) > 1 else None
         if files:
